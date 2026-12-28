@@ -18,7 +18,7 @@ Most come from people who have done this work for years and give it away. HaGeZi
 ## What we do to them
 
 1. **Take off what must stay open.** Every build is checked against about 265,000 addresses of schools, hospitals, charities, banks and public offices (`good.txt.gz`), and
-   against crisis lines, health, LGBTQ and recovery help (`never.txt`). If a source lists one, it's held back.
+   against crisis lines, health, safety at home, LGBTQ and recovery help (`never.txt`). If a source lists one, it's held back.
 2. **Read what people visit.** A name that would close one of the million most visited sites is read before it goes in. What turned out ordinary, or shared by many people, is in `off.txt` and `allow.txt`. This happens before we publish. `build.mjs` doesn't do it, so a list you build yourself also has the names nobody has read yet.
 3. **Leave off silent names.** An adult name nobody visits stays only if a source has looked at its page, or the name says it plainly.
 4. **Let scam names go again.** Every one comes from a source that keeps rebuilding its list, and leaves the day that source drops it. A shop that was hacked and is clean again opens again.

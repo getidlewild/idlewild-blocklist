@@ -1,0 +1,15 @@
+# Well-known sites that must be refused whatever the day brings. Checked before we publish.
+pornhub.com
+xvideos.com
+xnxx.com
+xhamster.com
+chaturbate.com
+stripchat.com
+bet365.com
+draftkings.com
+stake.com
+tinder.com
+thepiratebay.org
+nordvpn.com
+character.ai
+ome.tv

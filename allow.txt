@@ -415,7 +415,6 @@
 =biz.ly
 =biz.st
 =bizland.com
-=blackboard.com
 =blackmodel.8m.net
 =blendy.saxion.nl
 =blindsys.webd.pl
@@ -1131,7 +1130,6 @@
 =instanthq.com
 =instawp.xyz
 =instructorledlearning.dropboxbusiness.com
-=instructure.com
 =interia.pl
 =intl.garena.com
 =invisionfree.com
@@ -3897,6 +3895,7 @@ bjpassam.org
 bjritanhotels.com
 bjsexpress.pics
 blackashconsulting.com
+blackboard.com
 blackbookofim.com
 blackcoin.co
 blackcommentator.com
@@ -4226,6 +4225,7 @@ brieflyatomicgalaxy.tumblr.com
 brighterfutureseastsussex.co.uk
 brightgardensexpertise.sbs
 brightonsussexcarsales.com
+brightspace.com
 brightwellsexteriorcleaning.com
 brightyourhsexpert.com
 brillen-modelle.de
@@ -10643,6 +10643,7 @@ industryinvaders.com
 ineedtothinkofatitle.tumblr.com
 inetmuseum.com
 infantjesushighschool.com
+infinitecampus.org
 infinitusexperience.shop
 infitschool.com
 influx.com
@@ -10716,6 +10717,7 @@ institutoculturalarnulfovillasenorsaavedra.com.usrfiles.com
 institutogaya.org
 institutoide.org.br.usrfiles.com
 institutopmodele.com
+instructure.com
 instytutpolski.pl
 insulet.com
 insurgentdesire.blogspot.com
@@ -15754,6 +15756,7 @@ powerhubsolutionsexplore.com
 powermc.net
 powerplayersexchange.com
 powerpulsex.com
+powerschool.com
 pozithiv.tumblr.com
 pozitveattitude.tumblr.com
 ppassion.com
@@ -17089,6 +17092,7 @@ schoolmanaged.com
 schoolnback.com
 schoolofhk.com
 schoolofsport.com.cn
+schoology.com
 schoolsandcovid19.org
 schoolscale.org
 schoolsexeducation.tumblr.com

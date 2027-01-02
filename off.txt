@@ -118,6 +118,7 @@ ceramicacademy.org
 cerf.cs.umd.edu
 cgnewsonline.com
 changdunovel.com
+character.ai
 checkscam.vn
 chessplus.edu.vn
 chillimanis.com.sg
@@ -701,3 +702,6 @@ verotel.com
 whatthefuckshouldimakefordinner.com
 httpdns.seabank.co.id
 engagely.ai
+agoda.12go.asia
+skyprep-filepicker-uploads.s3.amazonaws.com
+uploads.strikinglycdn.com

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Builds the Idlewild Blocklist: fetches the sources, applies the corrections, and writes one name a line with its kinds. Needs only Node 22.
 //
-//   node build.mjs --out DIR [--from DIR] [--without ID,ID]
+//   node build.mjs --out DIR [--from DIR] [--last DIR] [--without ID,ID]
 //
 // --from reads the sources from files already there (ID.txt) instead of fetching them. --without leaves out the scam names of sources that stopped updating;
-// they are fetched all the same, so the day one changes again it can come back.
+// they are fetched all the same, so the day one changes again it can come back. --last holds each source's last good copy, for the day it can't be fetched.
 //
 // Copyright (C) 2026 Idlewild. Licensed under the GNU General Public License, version 3. See LICENSE.
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, statSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
@@ -22,7 +22,7 @@ const IP = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 export function clean(written) {
   let name = written.trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
   if (/[^\x00-\x7f]/.test(name)) try { name = new URL(`http://${name}`).hostname; } catch { return ''; }
-  name = name.replace(/^www\.(?=[^.]+\.)/, '');
+  name = name.replace(/^(?:www\.)+(?=[^.]+\.)/, '');
   return NAME.test(name) || IP.test(name) ? name : '';
 }
 
@@ -91,23 +91,47 @@ export function* each(text) { for (let from = 0, to; from < text.length; from = 
 /** A string of its own: a piece cut from a file would keep the whole file in memory. */
 const own = piece => Buffer.from(piece, 'latin1').toString('latin1');
 
-async function get(url) {
+/**
+ * A source's text. When its own address gives nothing or far too little, its maker's second one is asked. HaGeZi's account at GitHub was suspended on December 31, 2026,
+ * for the fourth time. Its address there isn't even asked any more: were the account ever deleted, anybody could take the name and put a list of their own there.
+ */
+export async function get(url, mirror, enough = () => {}, wait = 5000) {
   for (let tries = 0; ; tries++) {
     try {
       const got = await fetch(url, { headers: { 'user-agent': 'site-list-build/1.0' }, signal: AbortSignal.timeout(120_000) });
       if (!got.ok) throw new Error(`answered ${got.status}`);
-      return await got.text();
-    } catch (error) { if (tries >= 3) throw new Error(`${url}: ${error.message}`); await new Promise(done => setTimeout(done, 5000 * 3 ** tries)); }
+      const text = await got.text(); enough(text);
+      return text;
+    } catch (error) {
+      if (tries >= (mirror ? 1 : 3)) { if (mirror) return get(mirror, undefined, enough, wait); throw new Error(`${url}: ${error.message}`); }
+      await new Promise(done => setTimeout(done, wait * 3 ** tries));
+    }
   }
 }
 
 async function main() {
   const args = process.argv.slice(2), value = flag => { const at = args.indexOf(flag); return at < 0 ? undefined : args[at + 1]; };
-  const here = fileURLToPath(new URL('.', import.meta.url)), out = value('--out'), saved = value('--from');
+  const here = fileURLToPath(new URL('.', import.meta.url)), out = value('--out'), saved = value('--from'), last = value('--last');
   if (!out) throw new Error('Expected --out DIR');
   const text = file => readFileSync(join(here, file), 'utf8'), optional = file => (existsSync(join(here, file)) ? text(file) : '');
   const { sources } = JSON.parse(text('sources.json')), list = new Map(), counts = {}, seenPages = new Set(), ADULT = bits(['adult']), SCAM = bits(['malware_phishing']), left = new Set((value('--without') ?? '').split(','));
   mkdirSync(join(out, 'fetched'), { recursive: true });
+  // One source that's gone for a day doesn't stop the others: its last good copy stands in, and about.json says so. A file keeps the time it was fetched at, so nobody takes an old copy for a new one.
+  const old = {}, copied = (id, file) => { const to = join(out, 'fetched', `${id}.txt`), { mtime } = statSync(file); copyFileSync(file, to); utimesSync(to, mtime, mtime); return readFileSync(to, 'utf8'); };
+  const read = async (id, url, mirror, enough) => {
+    try {
+      if (saved) { if (!existsSync(join(saved, `${id}.txt`))) throw new Error('is missing from the folder given with --from.'); const raw = copied(id, join(saved, `${id}.txt`)); enough(raw); return raw; }
+      const raw = await get(url, mirror, enough); writeFileSync(join(out, 'fetched', `${id}.txt`), raw); return raw;
+    } catch (error) {
+      const kept = last && join(last, `${id}.txt`);
+      if (!kept || !existsSync(kept)) throw new Error(`${id}: ${error.message} Nothing was built.`);
+      const raw = copied(id, kept); enough(raw); old[id] = { why: error.message, from: statSync(kept).mtime.toISOString() }; return raw;
+    }
+  };
+  // All at once, or sources that hang would add up to hours.
+  const asked = Object.fromEntries(sources.filter(source => !source.file).map(({ id, url, mirror, least }) => [id, read(id, url, mirror, raw => { let many = 0; for (const _ of namesIn(raw)) many++; if (many < least) throw new Error(`gave ${many} names, fewer than ${least}.`); })]));
+  asked.suffixes = read('suffixes', 'https://publicsuffix.org/list/public_suffix_list.dat', undefined, raw => { if (endings(raw).size < 8000) throw new Error('came back short.'); });
+  await Promise.all(Object.values(asked));
   if (KINDS.length + sources.length > 31) throw new Error('Too many sources for one number');
   for (const [at, source] of sources.entries()) {
     const seen = new Set(), ours = from(at);
@@ -118,8 +142,7 @@ async function main() {
         put(list, name, (known.get(kinds) ?? known.set(kinds, bits(kinds.split(','))).get(kinds)) | ours); seen.add(name);
       }
     } else {
-      const raw = saved ? readFileSync(join(saved, `${source.id}.txt`), 'utf8') : await get(source.url), set = bits(source.kinds), quiet = left.has(source.id) && set === SCAM;
-      writeFileSync(join(out, 'fetched', `${source.id}.txt`), raw);
+      const raw = await asked[source.id], set = bits(source.kinds), quiet = left.has(source.id) && set === SCAM;
       for (const kept of namesIn(raw)) { if (!quiet) put(list, kept, set | ours); seen.add(kept); if (source.sawPages) seenPages.add(kept); }
     }
     if (seen.size < source.least) throw new Error(`${source.id} gave ${seen.size} names, fewer than ${source.least}. Nothing was built.`);
@@ -130,9 +153,7 @@ async function main() {
   if (silent.size) for (const site of each(gunzipSync(readFileSync(join(here, 'visited.txt.gz'))).toString('latin1'))) for (const at of above(site)) silent.delete(at);
   for (const name of silent) list.delete(name);
   const silenced = silent.size;
-  const suffixList = saved ? readFileSync(join(saved, 'suffixes.txt'), 'utf8') : await get('https://publicsuffix.org/list/public_suffix_list.dat'), suffixes = endings(suffixList);
-  writeFileSync(join(out, 'fetched', 'suffixes.txt'), suffixList);
-  if (suffixes.size < 8000) throw new Error('The Public Suffix List came back short. Nothing was built.');
+  const suffixes = endings(await asked.suffixes);
   const held = holdBack(list, { allow: clears(`${text('allow.txt')}\n${text('never.txt')}`), good: each(gunzipSync(readFileSync(join(here, 'good.txt.gz'))).toString('latin1')),
     right: new Set(lines(text('good-but-listed.txt'))), suffixes, off: new Set(lines(optional('off.txt'))) });
   const kinds = Object.fromEntries(KINDS.map(kind => [kind, 0])), kept = Object.fromEntries(sources.map(({ id }) => [id, 0])), digest = createHash('sha256'), file = openSync(join(out, 'list.tsv'), 'w'), words = new Map();
@@ -146,7 +167,7 @@ async function main() {
   }
   flush(); closeSync(file);
   writeFileSync(join(out, 'held.tsv'), held.map(row => row.join('\t')).sort().join('\n') + '\n');
-  writeFileSync(join(out, 'about.json'), `${JSON.stringify({ built: new Date().toISOString(), names: list.size, sha256: digest.digest('hex'), kinds, sources: counts, kept, held: held.length, silent: silenced }, null, 2)}\n`);
+  writeFileSync(join(out, 'about.json'), `${JSON.stringify({ built: new Date().toISOString(), names: list.size, sha256: digest.digest('hex'), kinds, sources: counts, kept, held: held.length, silent: silenced, old }, null, 2)}\n`);
   console.log(`${list.size} names, ${held.length} held back, ${silenced} left off because nobody visits them and their name says nothing`);
 }
 
